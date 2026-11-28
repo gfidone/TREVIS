@@ -17,7 +17,7 @@ To run TREVIS, follow these steps:
 4. **Tokenize random DTs**. Edit the `config/tokenize_config.json` file with your preferred configuration and run:
 
    ```bash
-    python3 scripts/tokenize.py 
+    python3 scripts/tokenize_trees.py 
     ```
 5. **Train the TTVAE**. Edit the `config/train_ttvae_config.json` file with your preferred configuration and run:
 
