@@ -34,20 +34,20 @@ from surrogate import MLPPredictor
 
 
 #split datasets sequences
-def split_seqs(seqs, train_size):
+def split_seqs(seqs, train_size, test_size=20000, val_size=10000, es_size=10000):
     train_seqs, test_seqs = train_test_split(
         seqs,
-        test_size=20000,
+        test_size=test_size,
         random_state=42,
     )
     train_seqs, val_seqs = train_test_split(
         train_seqs,
-        test_size=10000,
+        test_size=val_size,
         random_state=42,
     )
     train_seqs, es_seqs = train_test_split(
         train_seqs,
-        test_size=10000,
+        test_size=es_size,
         random_state=42,
     )
     train_seqs = train_seqs[:train_size]
@@ -162,6 +162,10 @@ def bo_surrogate_target(metric_value, n_leaves, lambda_reg):
         lambda_reg=lambda_reg,
     )
 
+
+def get_train_metric_from_perf(perf_dict, reference_metric):
+    return perf_dict[f"train_{reference_metric}"]
+
 def classification_metrics_dict(y_true, y_pred, prefix):
     labels = np.unique(np.concatenate([np.asarray(y_true), np.asarray(y_pred)]))
 
@@ -194,6 +198,8 @@ def classification_metrics_dict(y_true, y_pred, prefix):
     return out
 
 if __name__ == "__main__":
+
+    os.chdir(os.path.dirname(__file__))
 
     config_path = "../config/gradient_config.json"
     config_model_path = "../config/train_ttvae_config.json"
@@ -256,11 +262,17 @@ if __name__ == "__main__":
     train_seqs, test_seqs, val_seqs, es_seqs = split_seqs(
         trees_seq,
         size_of_trees,
+        test_size=config.get("test_size", 20000),
+        val_size=config.get("val_size", 10000),
+        es_size=config.get("es_size", 10000),
     )
 
     train_seqs_perf, test_seqs_perf, val_seqs_perf, es_seqs_perf = split_seqs(
         trees_seqs_perf,
         size_of_trees,
+        test_size=config.get("test_size", 20000),
+        val_size=config.get("val_size", 10000),
+        es_size=config.get("es_size", 10000),
     )
 
     #initialize model
@@ -282,9 +294,9 @@ if __name__ == "__main__":
         rel_pos_enc=config_model["rel_pos_enc"],
         latent_dim=config_model["latent_dim"],
         max_len=config_model["max_len"],
-        num_scales=config_model["num_scales"],
+        num_scales=config_model.get("num_scales", 10),
         weight_tying=config_model.get("weight_tying", False),
-        device=config_model.get("device", "cuda"),
+        device=config_model.get("device", "cuda" if torch.cuda.is_available() else "cpu"),
     )
 
     trainer = TTVAETrainer(
@@ -609,7 +621,7 @@ if __name__ == "__main__":
                     )
     
                     y_train_sgp = np.concatenate(
-                        [y_train_sgp, np.asarray(new_scores).reshape(-1, 1)],
+                        [y_train_sgp, np.asarray(new_scores).reshape(-1)],
                         axis=0,
                     )
     
@@ -683,6 +695,7 @@ if __name__ == "__main__":
                 "pruned_depth": pruned_depth,
                 "pruned_n_leaves": pruned_n_leaves,
                 "pruned_n_nodes": pruned_n_nodes,
+                "tree": str(pruned_best_clf),
                 **{f"best_candidate_{k}": v for k, v in best_candidate_info.items()},
             }
     
@@ -690,3 +703,7 @@ if __name__ == "__main__":
     
             print("Best pruned classifier results:")
             print(result_row)
+
+    os.makedirs('../experiments', exist_ok=True)
+    with open('../experiments/best_dts.json', 'w') as f:
+        json.dump(all_results, f, indent=2, default=str)

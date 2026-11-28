@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.nn.attention import sdpa_kernel, SDPBackend
-from ttvae.positional import SinusoidalPositionalEncoder, AbsoluteTreeEncoder, RelativeTreeEncoder
+from positional import SinusoidalPositionalEncoder, AbsoluteTreeEncoder, RelativeTreeEncoder
 import math
 
 class MHA(nn.Module):

@@ -1,5 +1,6 @@
 import copy
 import warnings
+from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import torch
@@ -223,8 +224,9 @@ class TreeEncoder:
                     raise ValueError('No trees available.')
 
                 for tree in self.trees:
-                    feature = tree.tree_.feature
-                    threshold = tree.tree_.threshold
+                    tree_ = tree.tree_ if hasattr(tree, 'tree_') else self._ruletree_arrays(tree)
+                    feature = tree_.feature
+                    threshold = tree_.threshold
 
                     for i, feature_id in enumerate(feature):
                         if feature_id != -2:
@@ -246,6 +248,56 @@ class TreeEncoder:
                     self.token_to_id[token] = len(self.token_to_id)
 
         self.id_to_token = {v: k for k, v in self.token_to_id.items()}
+
+    def _ruletree_arrays(self, clf, max_depth=None):
+        """Extract axis-aligned numerical RuleTree splits in DFS order."""
+        from RuleTree import RuleTreeClassifier
+        from RuleTree.stumps.classification import DecisionTreeStumpClassifier
+
+        if not isinstance(clf, RuleTreeClassifier) or getattr(clf, 'root', None) is None:
+            raise TypeError('Expected a fitted sklearn tree or RuleTreeClassifier.')
+
+        left, right, features, thresholds = [], [], [], []
+
+        def visit(node, depth=0):
+            if max_depth is not None and depth > max_depth:
+                raise ValueError(f'RuleTree depth exceeds the positional encoding limit of {max_depth}.')
+            index = len(features)
+            left.append(-1)
+            right.append(-1)
+            features.append(-2)
+            thresholds.append(-2.0)
+            if node.is_leaf():
+                return index
+
+            stump = node.stump
+            if type(stump) is not DecisionTreeStumpClassifier or stump.is_categorical:
+                raise ValueError(
+                    f'Unsupported RuleTree split at node {node.node_id}: '
+                    'only numerical, axis-aligned DecisionTreeStumpClassifier splits are representable.'
+                )
+            feature = stump.feature_original
+            threshold = stump.threshold_original
+            if not isinstance(feature, (int, np.integer)) or not 0 <= feature < self.X.shape[1]:
+                raise ValueError(f'Unsupported RuleTree feature at node {node.node_id}: {feature!r}.')
+            if not isinstance(threshold, (int, float, np.number)) or not np.isfinite(threshold):
+                raise ValueError(f'Unsupported RuleTree threshold at node {node.node_id}: {threshold!r}.')
+            if node.node_l is None or node.node_r is None:
+                raise ValueError(f'RuleTree node {node.node_id} is missing a child.')
+            features[index] = int(feature)
+            thresholds[index] = float(threshold)
+            left[index] = visit(node.node_l, depth + 1)
+            right[index] = visit(node.node_r, depth + 1)
+            return index
+
+        visit(clf.root)
+        return SimpleNamespace(
+            children_left=np.asarray(left, dtype=np.int32),
+            children_right=np.asarray(right, dtype=np.int32),
+            feature=np.asarray(features, dtype=np.int32),
+            threshold=np.asarray(thresholds, dtype=np.float64),
+            node_count=len(features),
+        )
 
     def _map_token(self, token):
         """Maps token to token_id."""
@@ -370,15 +422,19 @@ class TreeEncoder:
 
     def encode_tree(self, clf, abs_encoding=True, rel_encoding=True):
         """
-        Maps a DecisionTreeClassifier to a sequence of token ids.
+        Maps a sklearn tree or supported RuleTreeClassifier to a sequence of token ids.
         Optionally returns raw absolute tree embeddings and raw relative distances.
         """
         
-        if self.source == 'data':
-            clf = copy.deepcopy(clf)
-            clf = self._map_thresholds(clf)
-
-        tree_ = clf.tree_
+        if hasattr(clf, 'tree_'):
+            if self.source == 'data':
+                clf = copy.deepcopy(clf)
+                clf = self._map_thresholds(clf)
+            tree_ = clf.tree_
+        else:
+            tree_ = self._ruletree_arrays(clf, max_depth=self.max_depth if abs_encoding else None)
+            if self.source == 'data':
+                tree_ = self._map_thresholds(SimpleNamespace(tree_=tree_)).tree_
 
         children_left = tree_.children_left
         children_right = tree_.children_right

@@ -78,6 +78,8 @@ def remove_duplicates(trees):
 
 if __name__ == '__main__':
 
+    os.chdir(os.path.dirname(__file__))
+
     with open('../config/random_trees_config.json', 'r') as file:
          config = json.load(file)
 
@@ -89,7 +91,7 @@ if __name__ == '__main__':
 
     os.makedirs(config['target_dir'], exist_ok=True)
 
-    base_dir = '../data'
+    base_dir = '../data/data_splitted'
     data = pd.read_csv(os.path.join(base_dir, f'{dataset_name}.csv'))
     train = data[data.split=='train'].drop('split', axis=1)
     X_train, y_train = train.drop('target', axis=1).round(precision), train['target']

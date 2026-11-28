@@ -3,9 +3,9 @@ from tqdm import tqdm
 import pandas as pd
 import json
 import argparse
-from ttvae.tree_encoding import TreeEncoder
-from ttvae.trainer import TTVAETrainer
-from ttvae.model import TTVAE
+from tree_encoding import TreeEncoder
+from trainer import TTVAETrainer
+from model import TTVAE
 import joblib
 import os
 from sklearn.model_selection import train_test_split
@@ -53,18 +53,18 @@ def save(dataset_name, result):
     os.makedirs(os.path.dirname(results_path), exist_ok=True)
     results.to_csv(results_path, index=False)
 
-def split_seqs(seqs, train_size):
+def split_seqs(seqs, train_size, test_size=20000, val_size=10000, es_size=10000):
 
     train_seqs, test_seqs = train_test_split(seqs, 
-                                             test_size=20000, 
+                                             test_size=test_size, 
                                              random_state=42)
     
     train_seqs, val_seqs = train_test_split(train_seqs, 
-                                            test_size=10000, 
+                                            test_size=val_size, 
                                             random_state=42)
 
     train_seqs, es_seqs = train_test_split(train_seqs, 
-                                            test_size=10000, 
+                                            test_size=es_size, 
                                             random_state=42)
 
     train_seqs = train_seqs[:train_size]
@@ -73,22 +73,32 @@ def split_seqs(seqs, train_size):
 
 if __name__ == '__main__':
 
-    with open('../config/ttvae_train_config.json', 'r') as file:
+    os.chdir(os.path.dirname(__file__))
+
+    with open('../config/train_ttvae_config.json', 'r') as file:
          config = json.load(file)
 
-    device = config['device']
+    if 'seed' in config:
+        torch.manual_seed(config['seed'])
+
+    device = config.get('device', 'cuda' if torch.cuda.is_available() else 'cpu')
     train_size = config['train_size']
     dataset_name = config['dataset_name']
     precision = config['precision']
     target_dir = config['target_dir']
 
-    data = pd.read_csv(os.path.join('../data', f'{dataset_name}.csv'))
+    data = pd.read_csv(os.path.join('../data/data_splitted', f'{dataset_name}.csv'))
     train = data[data.split=='train'].drop('split', axis=1)
     X_train, y_train = train.drop('target', axis=1).round(precision), train['target']
 
     trees = joblib.load(os.path.join('../experiments/tokenized_trees', f'{dataset_name}.joblib'))
     trees = [tree[0] for tree in trees]
-    train_trees, test_trees, val_trees, es_trees = split_seqs(trees, train_size=train_size)
+    train_trees, test_trees, val_trees, es_trees = split_seqs(
+        trees, train_size=train_size,
+        test_size=config.get('test_size', 20000),
+        val_size=config.get('val_size', 10000),
+        es_size=config.get('es_size', 10000),
+    )
 
     te = TreeEncoder(X=X_train, 
                      y=y_train,
@@ -111,6 +121,7 @@ if __name__ == '__main__':
                   rel_pos_enc=config['rel_pos_enc'],
                   latent_dim=config['latent_dim'], 
                   max_len=config['max_len'],
+                  num_scales=config.get('num_scales', 10),
                   weight_tying=False,
                   device=device
             )
@@ -128,6 +139,7 @@ if __name__ == '__main__':
                           shuffle=True, 
                           seed=42)
 
+    os.makedirs(target_dir, exist_ok=True)
     trainer.fit(lr=config['lr'],
                 epochs=config['epochs'],
                 early_stopping=config['early_stopping'],
@@ -146,7 +158,7 @@ if __name__ == '__main__':
     result = dict()
     result['loss'], result['recon'], result['kl'] = trainer.evaluate(split='val')
 
-    n_iter = 1000
+    n_iter = config.get('generation_n_iter', 1000)
     valid_seqs = list()
     invalid_seqs = list()
     clfs = list()
