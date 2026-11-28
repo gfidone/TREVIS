@@ -14,7 +14,7 @@ pip install ".[torch,ruletree]"          # encoder, TTVAE and RuleTree support
 pip install ".[experiments,ruletree]"    # scripts used for the paper experiments
 ```
 
-To install directly from a remote repository, use `pip install git+https://github.com/<owner>/<repo>.git` after publishing this directory there. RuleTree and PyTorch remain optional extras. The experiment scripts require the repository's benchmark data and `pip install ".[experiments]"`; run them from the repository root.
+To install directly from a remote repository, use `pip install git+https://github.com/gfidone/TREVIS.git` after publishing this directory there. RuleTree and PyTorch remain optional extras. The experiment scripts require the repository's benchmark data and `pip install ".[experiments]"`; run them from the repository root.
 
 ```python
 from trevis import DecodedDecisionTree, TreeEncoder, TTVAE, TTVAETrainer
