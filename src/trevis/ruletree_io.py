@@ -1,24 +1,28 @@
-"""Bridge verso RuleTree, SOLO per metodi che producono o consumano alberi decisionali.
-Se il metodo non usa alberi, cancella questo file e l'extra `ruletree` dal pyproject.
+"""Bridge to RuleTree for methods that produce or consume decision trees.
 
-Il formato di scambio è il dizionario di `RuleTreeClassifier.to_dict()` / `.from_dict()`
-(https://fismimosa.github.io/RuleTree/guides/saving.html). NON va reimplementata la
-serializzazione di RuleTree: il metodo implementa solo l'adattatore tra la propria
-rappresentazione interna e il dizionario.
+If the method does not use trees, remove this file and the `ruletree` extra
+from pyproject.toml.
 
-Per alberi a split assiali (feature, soglia; ramo sinistro se x[feature] <= soglia) basta
-convertire il proprio albero in array stile `sklearn.tree_` e usare i due helper generici:
+The exchange format is the dictionary produced and consumed by
+`RuleTreeClassifier.to_dict()` and `.from_dict()`:
+https://fismimosa.github.io/RuleTree/guides/saving.html
 
-    feature[i], threshold[i]   split del nodo i (ignorati nelle foglie)
-    left[i], right[i]          indici dei figli, -1 nelle foglie
-    value[i, :]                conteggi o probabilità per classe
-    classes                    etichette delle classi, nell'ordine delle colonne di value
+This module adapts between TREVIS's internal representation and that dictionary.
+It does not reimplement RuleTree's serialization.
 
-Split di altro tipo (oblique, pivot, shapelet, ...) non sono gestiti: gli helper sollevano
-NotImplementedError invece di convertire in modo errato.
+For axis-aligned splits (feature, threshold; the left branch is taken when
+x[feature] <= threshold), the tree can be represented using sklearn-style arrays:
 
-NOTA: gli helper sono qui in attesa che equivalenti (`from_arrays` / `to_arrays`) entrino in
-RuleTree; a quel punto vanno sostituiti con le funzioni di RuleTree.
+    feature[i], threshold[i]   Split at node i; ignored for leaves
+    left[i], right[i]          Child indices; -1 for leaves
+    value[i, :]                Class counts or probabilities
+    classes                    Class labels in value's column order
+
+Other split types, such as oblique, pivot, and shapelet splits, are unsupported.
+The conversion raises NotImplementedError rather than encoding them incorrectly.
+
+These helpers can be replaced when RuleTree provides equivalent `from_arrays`
+and `to_arrays` functions.
 """
 from __future__ import annotations
 
@@ -31,9 +35,7 @@ _STUMP_ARGS = {"class_weight": None, "criterion": "gini", "max_features": None,
                "min_weight_fraction_leaf": 0.0, "random_state": None}
 
 
-# --------------------------------------------------------------------------- #
-# Bridge per gli alberi custom prodotti dal decoder di TREVIS
-# --------------------------------------------------------------------------- #
+# Bridge for the custom trees produced by the TREVIS decoder.
 def to_ruletree_dict(model) -> dict:
     """Convert a TREVIS DecodedDecisionTree to a RuleTree classifier dictionary."""
     from .decoded_tree import DecodedDecisionTree
@@ -71,9 +73,7 @@ def from_ruletree_dict(d: dict):
     })
 
 
-# --------------------------------------------------------------------------- #
-# Helper generici per alberi a split assiali (non modificare)
-# --------------------------------------------------------------------------- #
+# Generic helpers for axis-aligned trees.
 def _log_odds(p):
     with np.errstate(divide="ignore"):
         return [float(np.log(q / (1 - q))) if 0 < q < 1 else (float("inf") if q >= 1 else float("-inf")) for q in p]
@@ -84,7 +84,7 @@ def _plain(c):
 
 
 def arrays_to_ruletree_dict(feature, threshold, left, right, value, classes, samples=None) -> dict:
-    """Array stile sklearn `tree_` -> dizionario caricabile con `RuleTreeClassifier.from_dict`."""
+    """Convert sklearn-style tree arrays to a RuleTreeClassifier dictionary."""
     feature, threshold = np.asarray(feature), np.asarray(threshold, dtype=float)
     left, right = np.asarray(left), np.asarray(right)
     value = np.asarray(value, dtype=float)
@@ -122,7 +122,7 @@ def arrays_to_ruletree_dict(feature, threshold, left, right, value, classes, sam
 
 
 def ruletree_dict_to_arrays(d: dict) -> dict:
-    """Dizionario RuleTree (classificazione, split assiali) -> array stile sklearn `tree_`."""
+    """Convert a RuleTree classifier dictionary with axis-aligned splits to sklearn-style arrays."""
     by_id = {n["node_id"]: n for n in d["nodes"]}
     order, index = [], {}
     queue = ["R"]
@@ -142,7 +142,10 @@ def ruletree_dict_to_arrays(d: dict) -> dict:
                     or feature < 0
                     or not isinstance(threshold, (int, float, np.number))
                     or not np.isfinite(threshold)):
-                raise NotImplementedError(f"split non assiale o non tabulare nel nodo {nid}: {n.get('stump_class')}")
+                raise NotImplementedError(
+                    f"Non-axis-aligned or non-tabular split at node {nid}: "
+                    f"{n.get('stump_class')}"
+                )
             queue += [n["left_node"], n["right_node"]]
 
     m = len(order)
