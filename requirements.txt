@@ -7,3 +7,4 @@ joblib==1.5.3
 graphviz==0.21
 argparse==1.4.0
 Levenshtein==0.27.3
+RuleTree==2026.11.4.92850
