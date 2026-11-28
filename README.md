@@ -6,24 +6,44 @@ TREVIS (Tree REpresentations from Variational Inference in latent Space) is a ge
 
 ## Installation
 
-This repository builds the `mimosa-trevis` distribution and exposes the `trevis` Python package (Python 3.10+):
+TREVIS requires Python 3.10 or later. The distribution is named `mimosa-trevis` and provides the `trevis` Python package.
+
+From the repository root, install the components you need:
 
 ```bash
-pip install .                           # core tree representation and RuleTree dictionary bridge
-pip install ".[torch,ruletree]"          # encoder, TTVAE and RuleTree support
-pip install ".[experiments,ruletree]"    # scripts used for the paper experiments
+pip install .                           # Core tree representation and RuleTree dictionary conversion
+pip install ".[torch,ruletree]"          # TreeEncoder, TTVAE and RuleTree support
+pip install ".[experiments,ruletree]"    # Dependencies for the paper experiments
 ```
 
-To install directly from a remote repository, use `pip install git+https://github.com/gfidone/TREVIS.git` after publishing this directory there. RuleTree and PyTorch remain optional extras. The experiment scripts require the repository's benchmark data and `pip install ".[experiments]"`; run them from the repository root.
+You can also install directly from GitHub:
+
+```bash
+pip install git+https://github.com/gfidone/TREVIS.git
+```
+
+To include the optional PyTorch and RuleTree dependencies:
+
+```bash
+pip install "mimosa-trevis[torch,ruletree] @ git+https://github.com/gfidone/TREVIS.git"
+```
+
+The paper experiment scripts also require the repository's benchmark data. Install their dependencies with `pip install ".[experiments]"` and run them from the repository root.
 
 ```python
 from trevis import DecodedDecisionTree, TreeEncoder, TTVAE, TTVAETrainer
 from trevis import to_ruletree_dict, from_ruletree_dict
 ```
 
-`to_ruletree_dict` accepts a `DecodedDecisionTree` produced by TREVIS; `from_ruletree_dict` returns the same custom tree type. Only numerical axis-aligned RuleTree classifier splits can be converted. Other stump types and categorical splits raise `NotImplementedError`. See `examples/quickstart.py`.
+`to_ruletree_dict()` converts a TREVIS `DecodedDecisionTree` to a RuleTree dictionary; `from_ruletree_dict()` converts it back to the same custom tree type. Conversion supports numerical axis-aligned classification splits. Other stump types and categorical splits raise `NotImplementedError`. See `examples/quickstart.py` for a minimal example.
 
-For verification, install `pip install ".[dev,torch,ruletree]"`, then run `python -m pytest` and `python examples/quickstart.py`.
+To run the checks locally:
+
+```bash
+pip install ".[dev,torch,ruletree]"
+python -m pytest
+python examples/quickstart.py
+```
 
 # Usage
 
