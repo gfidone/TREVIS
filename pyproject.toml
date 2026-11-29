@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "mimosa-trevis"
 version = "0.1.0"
-description = "TREVIS generative decision tree learning and latent optimization"
+description = "TREVIS generative decision tree learning"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
