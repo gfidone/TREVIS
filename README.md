@@ -49,24 +49,23 @@ python examples/quickstart.py
 
 To run TREVIS, follow these steps:
 
-1. **Download this repository on your local machine**.
-2. **Fit random train DTS**. Edit the `config/random_trees_config.json` file with your preferred configuration and run:
+1. **Fit random train DTS**. Edit the `config/random_trees_config.json` file with your preferred configuration and run:
 
    ```bash
     python3 scripts/random_trees.py 
     ```
-4. **Tokenize random DTs**. Edit the `config/tokenize_config.json` file with your preferred configuration and run:
+2. **Tokenize random DTs**. Edit the `config/tokenize_config.json` file with your preferred configuration and run:
 
    ```bash
     python3 scripts/tokenize_trees.py 
     ```
-5. **Train the TTVAE**. Edit the `config/train_ttvae_config.json` file with your preferred configuration and run:
+3. **Train the TTVAE**. Edit the `config/train_ttvae_config.json` file with your preferred configuration and run:
 
     ```bash
     python3 scripts/ttvae_train.py 
     ```
 
-7. **Optimize via gradient ascent**. Edit the `config/gradient_config.json` file with your preferred configuration and run:
+4. **Optimize via gradient ascent**. Edit the `config/gradient_config.json` file with your preferred configuration and run:
 
    ```bash
     python3 scripts/gradient.py 
@@ -79,7 +78,7 @@ Alternatively, set all configuration files in `config` and run:
   bash trevis.sh
   ```
 
-to automatically run steps 2-5. Best found DTs are stored in `experiments/best_dts.json`
+to automatically run all steps. Best found DTs are stored in `experiments/best_dts.json`
 
 # Experiments
 
